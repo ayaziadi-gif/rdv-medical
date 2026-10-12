@@ -1,0 +1,45 @@
+# Démarrage : cp .env.example .env  (remplir AUTH_SECRET, CRON_SECRET, APP_URL, SMS_*)
+#             docker compose up -d --build
+#             docker compose exec app npx tsx scripts/seed.ts
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rdv
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rdv}
+      POSTGRES_DB: rdv
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rdv"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://rdv:${POSTGRES_PASSWORD:-rdv}@db:5432/rdv
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Envoie les rappels toutes les 10 minutes en appelant l'application.
+  cron:
+    image: alpine:3.20
+    restart: unless-stopped
+    env_file: .env
+    depends_on: [app]
+    command: >
+      sh -c 'apk add --no-cache curl >/dev/null &&
+             while true; do
+               curl -fsS -H "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/reminders || true;
+               echo; sleep 600;
+             done'
+
+volumes:
+  pgdata:
