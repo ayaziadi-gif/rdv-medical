@@ -86,7 +86,7 @@ describe("SMS", () => {
         SMS_HTTP_HEADERS: '{"Authorization":"Bearer k"}',
         SMS_HTTP_BODY: '{"to":"{to}","text":"{message}","from":"{sender}"}',
         SMS_SENDER: "CABINET",
-      } as NodeJS.ProcessEnv);
+      } as unknown as NodeJS.ProcessEnv);
       const r = await p.send("+21620123456", 'Dit "bonjour"\nà demain');
       expect(r.providerId).toBe("42");
       expect(calls[0].url).toBe("https://sms.example/send?to=%2B21620123456");
